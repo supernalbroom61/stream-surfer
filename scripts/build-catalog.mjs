@@ -26,6 +26,8 @@ const hostOk=(url,svc)=>{try{const u=new URL(url);const h=u.hostname.replace(/^w
 const ids={};
 for(const type of ['tv','movie']){const js=await tmdb(`/watch/providers/${type}`,{watch_region:REGION});
   for(const p of js.results||[])for(const [s,v] of Object.entries(SVC))if(v.re.test(p.provider_name))(ids[s]??=new Set()).add(p.provider_id)}
+// Genre names
+const genres={};for(const type of ['tv','movie']){const js=await tmdb(`/genre/${type}/list`,{language:'en-US'});for(const g of js.genres||[])genres[g.id]=g.name}
 // 2. Popular titles streaming on each service
 const titles=new Map();
 for(const s of Object.keys(SVC)){if(!ids[s])continue;const pid=[...ids[s]].join('|');
@@ -33,10 +35,14 @@ for(const s of Object.keys(SVC)){if(!ids[s])continue;const pid=[...ids[s]].join(
     const js=await tmdb(`/discover/${type}`,{watch_region:REGION,with_watch_providers:pid,with_watch_monetization_types:'flatrate|ads',sort_by:'popularity.desc',page,language:'en-US'});
     for(const r of js.results||[]){const id=`tm${type}${r.id}`;const t=titles.get(id)||{id,tmdb:r.id,type,title:r.name||r.title,
         year:(r.first_air_date||r.release_date||'').slice(0,4),blurb:(r.overview||'').slice(0,240),
-        poster:r.poster_path?'https://image.tmdb.org/t/p/w342'+r.poster_path:'',pop:r.popularity||0,svcs:[],links:{}};
+        poster:r.poster_path?'https://image.tmdb.org/t/p/w342'+r.poster_path:'',pop:r.popularity||0,genres:(r.genre_ids||[]).map(g=>genres[g]).filter(Boolean).slice(0,3),svcs:[],links:{}};
       if(!t.svcs.includes(s))t.svcs.push(s);titles.set(id,t)}
     if((js.total_pages||1)<=page)break}}
 const list=[...titles.values()].sort((a,b)=>b.pop-a.pop);
+// Trending this week, kept only where we know which of the 8 services has it
+const trending=[];for(const type of ['tv','movie'])for(const page of [1,2]){try{const js=await tmdb(`/trending/${type}/week`,{page,language:'en-US'});
+  for(const r of js.results||[]){const id=`tm${type}${r.id}`;if(titles.has(id))trending.push([r.popularity||0,id])}}catch(e){}}
+const trendIds=trending.sort((a,b)=>b[0]-a[0]).map(x=>x[1]).filter((v,i,a)=>a.indexOf(v)===i).slice(0,40);
 console.log(list.length,'titles');
 // 3. Wikidata ids from TMDB, then each title's page on its services from Wikidata's external ids
 await pool(list,8,async t=>{const js=await tmdb(`/${t.type}/${t.tmdb}/external_ids`);t.wd=js.wikidata_id||''});
@@ -58,8 +64,8 @@ for(const t of wd){const e=claims[t.wd];if(!e)continue;
         for(const s of t.svcs)if(!t.links[s]&&hostOk(url,s))t.links[s]=url}}}
   if(Object.keys(t.links).length)linked++}
 console.log(linked,'titles with an exact link');
-const out={region:REGION,generated:new Date().toISOString(),
-  titles:list.map(({id,type,title,year,blurb,poster,svcs,links})=>({id,type,title,year,blurb,poster,svcs,links}))};
+const out={region:REGION,generated:new Date().toISOString(),trending:trendIds,
+  titles:list.map(({id,type,title,year,blurb,poster,genres,svcs,links})=>({id,type,title,year,blurb,poster,genres,genre:genres[0]||(type==='movie'?'Movie':'Show'),svcs,links}))};
 writeFileSync(OUT,JSON.stringify(out));
 const per={};for(const t of list)for(const s of t.svcs){per[s]=per[s]||{n:0,exact:0};per[s].n++;if(t.links[s])per[s].exact++}
 console.log(JSON.stringify(per));

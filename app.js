@@ -27,9 +27,9 @@ const art=(t,shade)=>`background-color:${colorOf(t)}`+(t.poster?`;background-ima
 let st={svcs:[],list:{},extra:{},setup:false};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)st=Object.assign(st,s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
-let view='home',showId=null,query='',overlay=null;
+let view='home',showId=null,query='',overlay=null,tvMsg='',hub=null;
 let titles=CATALOG.map(t=>Object.assign({svcs:[t.svc],links:t.link?{[t.svc]:t.link}:{}},t));
-let meta={source:'starter',region:'US',generated:''};
+let meta={source:'starter',region:'US',generated:'',trending:[]};
 
 const byId=id=>titles.find(t=>t.id===id)||st.extra[id];
 const mySvcs=t=>(t.svcs||[t.svc]).filter(x=>st.svcs.includes(x));
@@ -53,7 +53,7 @@ async function loadCatalog(){
     const js=await r.json();if(!Array.isArray(js.titles)||!js.titles.length)return;
     titles=js.titles.filter(t=>t&&t.id&&t.title&&Array.isArray(t.svcs)&&t.svcs.some(s=>svcOf(s)))
       .map(t=>Object.assign({links:{},genre:t.type==='movie'?'Movie':'Show'},t,{svcs:t.svcs.filter(s=>svcOf(s))}));
-    meta={source:'tmdb',region:js.region||'US',generated:js.generated||''};
+    meta={source:'tmdb',region:js.region||'US',generated:js.generated||'',trending:Array.isArray(js.trending)?js.trending:[]};
     for(const id of Object.keys(st.extra)){const t=titles.find(x=>x.id===id);if(t)delete st.extra[id]}
   }catch(e){}
 }
@@ -98,6 +98,27 @@ function tile(t,svc){const s=svcOf(svc||svcFor(t));
 }
 function dateText(iso){try{return new Date(iso).toLocaleDateString(undefined,{month:'short',day:'numeric'})}catch(e){return ''}}
 
+/* ---------- help people choose ---------- */
+const gOf=t=>(t.genres&&t.genres.length)?t.genres:[t.genre||''];
+function trendingRow(){
+  let ids=meta.trending.length?meta.trending:[];
+  let list=ids.map(id=>titles.find(t=>t.id===id)).filter(Boolean);
+  if(!list.length){/* starter list: take turns across your services */
+    const per=st.svcs.map(s=>titles.filter(t=>t.svcs.includes(s)));list=[];
+    for(let i=0;i<10;i++)for(const l of per)if(l[i])list.push(l[i])}
+  return list.filter(t=>mine(t)&&!entry(t.id)).slice(0,20);
+}
+function picksRow(){
+  const fav=Object.keys(st.list).map(byId).filter(Boolean)
+    .sort((a,b)=>(entry(b.id).touched||entry(b.id).added)-(entry(a.id).touched||entry(a.id).added))[0];
+  if(!fav)return null;
+  const want=new Set(gOf(fav)),rank=new Map(titles.map((t,i)=>[t.id,i]));
+  const list=titles.filter(t=>t.id!==fav.id&&mine(t)&&!entry(t.id))
+    .map(t=>[gOf(t).filter(g=>want.has(g)).length+(t.type===fav.type?.5:0),t])
+    .filter(([n])=>n>=1).sort((a,b)=>b[0]-a[0]||rank.get(a[1].id)-rank.get(b[1].id)).slice(0,15).map(x=>x[1]);
+  return list.length?{fav,list}:null;
+}
+
 /* ---------- screens ---------- */
 function setupScreen(){
   const n=st.svcs.length;
@@ -120,6 +141,9 @@ function homeScreen(){
     <div style="padding:16px" class="row"><button class="grow" data-show="${esc(cont.id)}" style="background:none;border:0;text-align:left;padding:0"><span class="lbl">Pick up where you left off</span><span class="ttl">${esc(cont.title)}</span><span class="meta">${esc(where(cont))}</span>${progress(e.pct)}</button>
     ${playLink(cont,'play',`<span class="rip"></span><span class="rip rip2"></span>${ic.play(22)}`)}</div></div>`;
   }
+  const tr=trendingRow(),pk=picksRow();
+  const choose=(tr.length?`<section style="display:flex;flex-direction:column;gap:10px"><h2>Trending on your services</h2><div class="rowscroll">${tr.map(t=>tile(t)).join('')}</div></section>`:'')+
+    (pk?`<section style="display:flex;flex-direction:column;gap:10px"><h2>Because you follow ${esc(pk.fav.title)}</h2><div class="rowscroll">${pk.list.map(t=>tile(t)).join('')}</div></section>`:'');
   const rows=st.svcs.map(svcOf).filter(Boolean).map(s=>{
     const list=titles.filter(t=>t.svcs.includes(s.id)&&!entry(t.id)).slice(0,30);
     return list.length?`<section style="display:flex;flex-direction:column;gap:10px"><h2>On ${esc(s.name)}</h2>
@@ -127,12 +151,13 @@ function homeScreen(){
   }).join('');
   return `<div class="scr">
   <div class="top"><div class="brand">${logo(30)}<span>Stream <b>Surfer</b></span></div><button class="icon" data-go="setup" aria-label="Change my services">${ic.gear}</button></div>
-  <h1>Tonight</h1>
+  <div class="top"><h1>Tonight</h1>${hub?`<div role="group" aria-label="Play on" style="display:flex;gap:6px">${['phone','tv'].map(x=>`<button class="chip" data-playon="${x}" aria-pressed="${(st.playOn||'phone')===x}" style="${(st.playOn||'phone')===x?'color:var(--hi);border-color:var(--green)':''}">${x==='tv'?'On TV':'On phone'}</button>`).join('')}</div>`:''}</div>
   <label class="srch">${ic.search}<span style="position:absolute;left:-9999px">Search</span><input id="q" type="search" placeholder="Search your services" value="${esc(query)}" autocomplete="off"></label>
   <div id="results" style="display:flex;flex-direction:column;gap:10px"></div>
   <div id="main" style="display:${query?'none':'flex'};flex-direction:column;gap:20px">
   ${hero}
   ${yours.length?`<h2>Your shows</h2><div class="grid">${yours.map(t=>tile(t)).join('')}</div>`:`<div class="empty">Tap any show below to add it to your list.</div>`}
+  ${choose}
   ${rows}
   <p class="note">${meta.source==='tmdb'?`What's streaming in the ${esc(meta.region)}${meta.generated?', updated '+esc(dateText(meta.generated)):''}. Data from TMDB and JustWatch.`:'Starter picks. Streaming catalogs change, so a title may have moved.'}</p>
   </div></div>${navBar()}`;
@@ -189,8 +214,8 @@ function overlayHtml(){
   const t=byId(overlay),s=svcOf(svcFor(t)),e=entry(t.id);
   return `<div class="ov" role="dialog" aria-label="Opening ${esc(t.title)}"><svg width="200" height="200" viewBox="0 0 100 100" aria-hidden="true"><clipPath id="lg"><path d="${P1}"/><path d="${P2}"/></clipPath><path fill="#0B3247" d="${P1}"/><path fill="#1C5670" d="${P2}"/>
   <g clip-path="url(#lg)"><g class="flow"><path d="M0 58 Q 12.5 54 25 58 Q 37.5 62 50 58 Q 62.5 54 75 58 Q 87.5 62 100 58 Q 112.5 54 125 58 Q 137.5 62 150 58 Q 162.5 54 175 58 Q 187.5 62 200 58 V 110 H 0 Z" fill="#15803D"/></g></g></svg>
-  <div><div class="gro" style="font-size:22px;font-weight:700">Opening ${esc(t.title)}</div><div class="meta" style="font-size:15px;margin-top:6px">${t.type==='tv'&&e?`S${e.s} E${e.e} on `:'On '}${esc(s.name)}</div></div>
-  <p class="note" style="max-width:300px">If ${esc(s.name)} doesn't open, check that its app is on this device and you're signed in.</p>
+  <div><div class="gro" style="font-size:22px;font-weight:700">${tvMsg?'Starting':'Opening'} ${esc(t.title)}</div><div class="meta" style="font-size:15px;margin-top:6px">${t.type==='tv'&&e?`S${e.s} E${e.e} on `:'On '}${esc(s.name)}${tvMsg?' on your TV':''}</div></div>
+  <p class="note" style="max-width:300px" aria-live="polite">${tvMsg?esc(tvMsg):`If ${esc(s.name)} doesn't open, check that its app is on this device and you're signed in.`}</p>
   <button class="btn2" data-close style="width:auto;padding:0 28px">Back to Stream Surfer</button></div>`;
 }
 
@@ -205,12 +230,35 @@ function render(){
   if(view==='list')bindPull();
 }
 let backTo='home';
-function go(v,id){if(v==='show'){backTo=view==='show'?backTo:view;showId=id}view=v;render();const s=app.querySelector('.scr');if(s)s.scrollTop=0}
+function go(v,id){
+  const change=()=>{if(v==='show'){backTo=view==='show'?backTo:view;showId=id}view=v;render();const s=app.querySelector('.scr');if(s)s.scrollTop=0};
+  if(v==='show'||view==='show')swoosh(change);else change();
+}
+/* A calm sweep of water across the screen between shows. */
+const WAVE='<svg viewBox="0 0 180 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sw" x1="0" x2="1"><stop offset="0" stop-color="#15803D"/><stop offset=".35" stop-color="#0E5A3A"/><stop offset="1" stop-color="#03192A"/></linearGradient></defs><path d="M34 0 C18 22, 44 40, 30 62 C22 76, 10 86, 22 100 H180 V0 Z" fill="url(#sw)"/><path d="M34 0 C18 22, 44 40, 30 62 C22 76, 10 86, 22 100" fill="none" stroke="#86EFAC" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>';
+function swoosh(mid){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){mid();return}
+  const el=document.createElement('div');el.className='swoosh';el.innerHTML=WAVE;document.body.appendChild(el);
+  setTimeout(mid,330);setTimeout(()=>el.remove(),800);
+}
+/* Home hub: when this page is served by the hub on your home Wi-Fi, Play can start shows on the TV. */
+async function detectHub(){
+  try{const c=new AbortController();setTimeout(()=>c.abort(),2500);
+    const r=await fetch('api/status',{cache:'no-store',signal:c.signal});if(!r.ok)return;const js=await r.json();if(js&&js.hub)hub=js}catch(e){}
+}
+async function sendToTv(t){
+  const g=target(t);tvMsg='Sending to your TV…';overlay=t.id;render();
+  try{const r=await fetch('api/play',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({svc:g.svc,url:g.url,exact:g.exact,title:t.title,search:svcOf(g.svc).search(t.title)})});
+    const js=await r.json();tvMsg=js.message||(js.ok?'Started on your TV.':'The TV didn\'t respond.')}
+  catch(e){tvMsg='Couldn\'t reach the hub. Check that it\'s running on your PC and you\'re on the same Wi-Fi.'}
+  if(overlay===t.id)render();
+}
 
 app.addEventListener('click',ev=>{
-  const el=ev.target.closest('[data-go],[data-svc],[data-done],[data-show],[data-play],[data-follow],[data-check],[data-adj],[data-close],[data-pick]');
+  const el=ev.target.closest('[data-go],[data-svc],[data-done],[data-show],[data-play],[data-follow],[data-check],[data-adj],[data-close],[data-pick],[data-playon]');
   if(!el)return;const d=el.dataset;
-  if(d.play!==undefined){played(d.play);overlay=d.play;setTimeout(render,0);clearTimeout(window._ovt);window._ovt=setTimeout(()=>{overlay=null;render()},6000);return}
+  if(d.play!==undefined){played(d.play);if(hub&&st.playOn==='tv'){ev.preventDefault();clearTimeout(window._ovt);sendToTv(byId(d.play));return}tvMsg='';overlay=d.play;setTimeout(render,0);clearTimeout(window._ovt);window._ovt=setTimeout(()=>{overlay=null;render()},6000);return}
   if(d.go){if(d.go==='back')go(backTo);else go(d.go);return}
   if(d.svc){const i=st.svcs.indexOf(d.svc);i<0?st.svcs.push(d.svc):st.svcs.splice(i,1);save();render();return}
   if(d.done!==undefined){st.setup=true;save();go('home');return}
@@ -219,7 +267,8 @@ app.addEventListener('click',ev=>{
   if(d.follow!==undefined){const t=byId(showId);follow(t,!entry(t.id));render();return}
   if(d.check){checkOff(d.check);render();return}
   if(d.adj){const e=entry(showId),k=d.adj[0],n=+d.adj.slice(1);e[k]=Math.max(1,e[k]+n);if(k==='s'&&n>0)e.e=1;e.pct=0;e.touched=Date.now();save();render();return}
-  if(d.close!==undefined){overlay=null;render();return}
+  if(d.close!==undefined){overlay=null;tvMsg='';render();return}
+  if(d.playon){st.playOn=d.playon;save();render();return}
 });
 app.addEventListener('input',ev=>{
   const el=ev.target;
@@ -240,5 +289,5 @@ function bindPull(){
 }
 
 render();
-loadCatalog().then(()=>{if(!overlay&&!(view==='home'&&query))render()});
+Promise.all([loadCatalog(),detectHub()]).then(()=>{if(!overlay&&!(view==='home'&&query))render()});
 }

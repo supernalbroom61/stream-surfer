@@ -10,4 +10,7 @@ One app for all your streaming services. Pick the services you pay for, follow s
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data from JustWatch. Links from Wikidata (CC0).
 
+- Phone to TV: the `hub/` folder is a small Windows home hub (PowerShell + adb, no other installs) that serves the app on home Wi-Fi and opens shows on a Fire TV stick. See `hub/README.txt`.
+- Home has trending, picks based on what you follow, and a row for each of your services.
+
 See `notes/service-check.md` for how each service opens a title and what is still untested on a real phone.

@@ -1,0 +1,7 @@
+# Stream Surfer hub settings. Leave a line empty to let the hub work it out.
+# Your Fire TV's address: Fire TV > Settings > My Fire TV > About > Network.
+FIRE_TV_IP=
+# Only if the hub can't find adb by itself (for example C:\platform-tools\adb.exe):
+ADB_PATH=
+PORT=8765
+SITE=https://supernalbroom61.github.io/stream-surfer/
