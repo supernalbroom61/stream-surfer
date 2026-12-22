@@ -2,7 +2,7 @@
 # stick to open a show when you tap Play with "On TV" picked. Separate from Pulse.
 # Runs with Windows PowerShell 5.1 and adb. No other installs.
 param([switch]$Test)
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'  # adb writes to stderr; don't let that stop the hub
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Www = Join-Path $Here 'www'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -39,22 +39,22 @@ $Adb = Find-Adb
 $Serial = $null
 function Run-Adb([string[]]$a) {
   $all = @(); if ($Serial) { $all += @('-s', $Serial) }; $all += $a
-  $out = & $Adb @all 2>&1 | Out-String
+  $out = & $Adb @all 2>&1 | ForEach-Object { "$_" } | Out-String
   return $out.Trim()
 }
 function Connect-Tv {
   if (-not $Adb) { return $false }
   if ($Cfg.FIRE_TV_IP) {
     $script:Serial = $null
-    $r = & $Adb connect "$($Cfg.FIRE_TV_IP):5555" 2>&1 | Out-String
+    $r = & $Adb connect "$($Cfg.FIRE_TV_IP):5555" 2>&1 | ForEach-Object { "$_" } | Out-String
     if ($r -match 'connected') { $script:Serial = "$($Cfg.FIRE_TV_IP):5555" }
   } else {
-    $lines = (& $Adb devices 2>&1 | Out-String) -split "`r?`n" | Where-Object { $_ -match '\tdevice$' }
+    $lines = @((& $Adb devices 2>&1 | ForEach-Object { "$_" } | Out-String) -split "`r?`n" | Where-Object { $_ -match '\tdevice$' })
     if ($lines) { $script:Serial = ($lines[0] -split "`t")[0] }
   }
   if (-not $Serial) { return $false }
   $state = Run-Adb @('get-state')
-  return ($state -match 'device')
+  return ($state.Trim() -eq 'device')
 }
 
 # ---------- services ----------
