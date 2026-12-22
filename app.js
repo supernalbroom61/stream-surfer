@@ -159,7 +159,6 @@ function homeScreen(){
   ${yours.length?`<h2>Your shows</h2><div class="grid">${yours.map(t=>tile(t)).join('')}</div>`:`<div class="empty">Tap any show below to add it to your list.</div>`}
   ${choose}
   ${rows}
-  <p class="note">${meta.source==='tmdb'?`What's streaming in the ${esc(meta.region)}${meta.generated?', updated '+esc(dateText(meta.generated)):''}. Data from TMDB and JustWatch.`:'Starter picks. Streaming catalogs change, so a title may have moved.'}</p>
   </div></div>${navBar()}`;
 }
 function drawResults(){
@@ -207,7 +206,7 @@ function listScreen(){
     ${playLink(t,'round g',ic.play(16))}</div>`}).join('')
   :`<div class="empty">Your list is empty. Add shows from Home.</div>`}
   ${ids.length?`<p class="note">Tap the check after an episode to move to the next one.</p>`:''}
-  <p class="note" style="margin-top:12px">Saved on this device only.${meta.source==='tmdb'?' This product uses the TMDB API but is not endorsed or certified by TMDB. Availability from JustWatch. Links from Wikidata.':''}</p>
+  <p class="note" style="margin-top:12px">Saved on this device only.</p>
   </div>${navBar()}`;
 }
 function overlayHtml(){
