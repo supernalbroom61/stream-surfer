@@ -98,6 +98,7 @@ nav button.on .b{width:48px;height:48px;border-radius:24px;background:var(--gree
 .pull div{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:70px;padding-top:env(safe-area-inset-top);color:var(--on);font:600 14px Inter}
 .sheet{position:absolute;inset:0;background:rgba(1,10,18,.7);z-index:15;display:flex;align-items:flex-end}
 .sheet>div{width:100%;max-height:92%;overflow-y:auto;background:var(--bg);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:22px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.rowscroll{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}.rowscroll::-webkit-scrollbar{display:none}.rowscroll .tile{flex:none;width:118px;height:170px;scroll-snap-align:start}
 .flow{animation:flow 2.5s linear infinite}
 @media (prefers-reduced-motion: reduce){.rip,.flow{animation:none}.pull{transition:none}}
 </style>

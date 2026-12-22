@@ -4,9 +4,10 @@ One app for all your streaming services. Pick the services you pay for, follow s
 
 - Runs as a web page you add to your iPhone home screen (Safari > Share > Add to Home Screen).
 - Plain HTML, CSS and JavaScript. No build step. Served with GitHub Pages from the `main` branch.
-- Your list and your TMDB key are saved in your phone's browser only. No key is stored in this code.
-- With a TMDB key: real US availability for shows and movies. Without one: a starter list, TVmaze search for TV shows, and links you paste from the service apps.
+- Your list is saved in your device's browser only. No key is stored in this code.
+- Nobody types links or keys. The show lists come from catalog.json, which a daily job (.github/workflows/catalog.yml) builds from TMDB and Wikidata using a TMDB key saved as the repository secret TMDB_KEY. Without that secret the job skips and the app uses its starter list.
+- Play opens the title's own page on the service when Wikidata has it, otherwise that service's search for the title.
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data from JustWatch. TV show data from TVmaze (CC BY-SA 4.0).
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data from JustWatch. Links from Wikidata (CC0).
 
 See `notes/service-check.md` for how each service opens a title and what is still untested on a real phone.
